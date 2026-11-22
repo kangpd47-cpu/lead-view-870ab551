@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>리드 시그널 스카우터</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+<style>
+  :root{
+    --bg:#faf9fc;
+    --surface:#ffffff;
+    --surface-2:#f4f1f8;
+    --line:#e7e3ee;
+    --line-strong:#d7d1e3;
+    --text:#221e2c;
+    --text-muted:#6f6a7c;
+    --text-faint:#a49dae;
+    --accent:#d1006b;
+    --accent-strong:#a3004f;
+    --accent-wash:#fbe6f1;
+    --high:#a15a12;
+    --high-wash:#f8ecd9;
+    --new:#1c7a57;
+    --new-wash:#e2f2ea;
+    --shadow-sm:0 1px 2px rgba(30,15,40,.05);
+    --shadow-md:0 10px 30px -18px rgba(30,15,40,.22);
+    --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;
+    --font-mono:"IBM Plex Mono","Apple SD Gothic Neo",monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 460px at 12% -12%, rgba(209,0,107,.06), transparent 62%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    min-height:100vh;
+  }
+  ::selection{background:var(--accent-wash);color:var(--accent-strong);}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 28px 80px;}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:10px;}
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand h1{font-size:28px;margin:0;letter-spacing:-.01em;text-wrap:balance;}
+  .brand p{margin:4px 0 0;font-size:13px;color:var(--text-muted);}
+  .run-date-row{text-align:right;font-family:var(--font-mono);font-size:12px;color:var(--text-faint);margin-bottom:12px;}
+  .mode-tag{
+    font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;
+    background:var(--surface);border:1px solid var(--line-strong);color:var(--text-muted);
+    padding:5px 10px;border-radius:99px;white-space:nowrap;box-shadow:var(--shadow-sm);
+  }
+
+  .stat-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:20px;}
+  .stat{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;box-shadow:var(--shadow-sm);
+  }
+  .stat .label{font-size:11.5px;color:var(--text-muted);letter-spacing:.03em;}
+  .stat .value{font-family:var(--font-mono);font-weight:700;font-size:26px;margin-top:6px;font-variant-numeric:tabular-nums;}
+  .stat .sub{font-size:11px;color:var(--text-faint);margin-top:4px;}
+  .stat.accent{border-color:#f0badd;}
+  .stat.accent .value{color:var(--accent);}
+  .stat.warn .value{color:var(--high);}
+
+  .filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .chip{
+    font-family:var(--font-mono);font-size:12px;
+    background:var(--surface);border:1px solid var(--line-strong);color:var(--text-muted);
+    padding:7px 13px;border-radius:99px;cursor:pointer;display:flex;align-items:center;gap:7px;
+    transition:border-color .15s, color .15s, background .15s;
+  }
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+  .chip:hover{border-color:var(--accent);color:var(--text);}
+  .chip.active{background:var(--accent-wash);border-color:var(--accent);color:var(--accent-strong);}
+  .chip .n{color:var(--text-faint);font-size:11px;}
+  .chip.active .n{color:var(--accent-strong);}
+
+  .toolbar{display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap;}
+  .search{
+    flex:1;min-width:260px;display:flex;align-items:center;gap:10px;
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:11px;padding:0 14px;
+  }
+  .search svg{flex:none;opacity:.45;}
+  .search input{flex:1;background:none;border:0;outline:0;color:var(--text);font-family:var(--font-body);font-size:13.5px;padding:11px 0;}
+  .search input::placeholder{color:var(--text-faint);}
+  .toolbar select{
+    background:var(--surface);border:1px solid var(--line-strong);color:var(--text-muted);
+    border-radius:11px;padding:0 12px;font-family:var(--font-body);font-size:13px;
+  }
+  #resultCount{font-family:var(--font-mono);font-size:12px;color:var(--text-muted);align-self:center;white-space:nowrap;padding:0 4px;}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:18px 20px 20px;display:flex;flex-direction:column;gap:12px;
+    transition:border-color .15s, box-shadow .15s;box-shadow:var(--shadow-sm);
+  }
+  .card:hover{border-color:#f0badd;box-shadow:var(--shadow-md);}
+  .card .tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .tag{font-size:10.5px;font-weight:600;letter-spacing:.03em;padding:3px 9px;border-radius:99px;}
+  .tag.type{background:var(--surface-2);color:var(--text-muted);border:1px solid var(--line-strong);}
+  .tag.new{background:var(--new-wash);color:var(--new);}
+  .tag.high{background:var(--high-wash);color:var(--high);}
+
+  .card h2{font-size:17px;margin:0;letter-spacing:-.01em;}
+  .card .industry{font-size:12.5px;color:var(--text-muted);margin-top:-6px;}
+
+  .bizrow-wrap{display:flex;flex-direction:column;gap:4px;}
+  .bizrow{
+    font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);
+    display:flex;gap:7px;align-items:center;
+  }
+  .bizrow-label{color:var(--text-faint);white-space:nowrap;}
+  .bizno-input{
+    font-family:var(--font-mono);font-size:11.5px;color:var(--text);
+    padding:2px 7px;border-radius:6px;border:1px dashed var(--line-strong);
+    background:transparent;min-width:128px;outline:none;
+  }
+  .bizno-input::placeholder{color:var(--text-faint);font-style:italic;}
+  .bizno-input:hover{border-color:var(--accent);}
+  .bizno-input:focus{border-style:solid;border-color:var(--accent);background:var(--accent-wash);}
+  .bizno-input.filled{border-style:solid;border-color:var(--new);background:var(--new-wash);color:var(--new);font-weight:600;}
+  .bizno-input.invalid{border-style:solid;border-color:#c0392b;background:#fdecea;color:#c0392b;font-weight:600;}
+  .bizno-error{font-size:10.5px;color:#c0392b;padding-left:2px;}
+  .namerow{display:flex;justify-content:space-between;align-items:stretch;gap:12px;}
+  .pipebox{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:2px;flex:none;}
+  .pipe-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+  .pipe-label{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);white-space:nowrap;}
+  .pipe-select{
+    font-family:var(--font-mono);font-size:11.5px;cursor:pointer;
+    padding:2px 24px 2px 10px;border-radius:99px;border:1px dashed var(--line-strong);
+    background:transparent url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23a49dae' stroke-width='1.5'/></svg>") no-repeat right 9px center;
+    color:var(--text-faint);appearance:none;-webkit-appearance:none;width:100%;
+  }
+  .pipe-select:hover{border-color:var(--accent);color:var(--text);}
+  .pipe-select[data-state="등록"]{border-style:solid;border-color:var(--new);background-color:var(--new-wash);color:var(--new);font-weight:600;}
+  .pipe-select[data-state="타AM관리"]{border-style:solid;border-color:var(--high);background-color:var(--high-wash);color:var(--high);font-weight:600;}
+  .pipe-date{font-family:var(--font-mono);color:var(--text-faint);font-size:10.5px;}
+  .icon-btn{
+    border:none;background:none;color:var(--text-faint);cursor:pointer;padding:3px;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .icon-btn:hover{color:var(--accent);background:var(--accent-wash);}
+
+  .signal-block{background:var(--surface-2);border-radius:11px;padding:12px 14px;font-size:12.5px;}
+  .signal-block .eyebrow{
+    font-size:10.5px;color:var(--text-muted);letter-spacing:.05em;font-weight:600;
+    display:flex;justify-content:space-between;margin-bottom:6px;font-family:var(--font-mono);
+  }
+  .signal-block p{margin:0;color:#3b3547;}
+  .signal-block a{color:var(--accent);text-decoration:none;}
+  .signal-block a:hover{text-decoration:underline;}
+
+  .meta-line{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--text-muted);}
+  .meta-line b{color:var(--text);font-weight:600;}
+
+  .approach{border-left:2px solid var(--accent);padding:10px 0 10px 13px;font-size:12.5px;color:#2c2736;}
+  .approach .eyebrow{color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.05em;margin-bottom:4px;font-family:var(--font-mono);}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translate(-50%,12px);
+    background:var(--text);color:#fff;padding:9px 16px;border-radius:99px;font-size:12.5px;
+    opacity:0;pointer-events:none;transition:opacity .18s, transform .18s;box-shadow:var(--shadow-md);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  .empty-state{padding:60px 0;text-align:center;color:var(--text-faint);}
+
+  @media (max-width:900px){.stat-row{grid-template-columns:repeat(2,1fr);}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div>
+        <h1>리드 시그널 스카우터</h1>
+        <p>LG U+ B2B 신규 고객 발굴을 위한 성장 시그널 트래커</p>
+      </div>
+    </div>
+    <span class="mode-tag">● 수동 실행 v1</span>
+  </header>
+  <div class="run-date-row">최근 실행 2026-11-22</div>
+
+  <div class="stat-row">
+    <div class="stat accent">
+      <div class="label">이번 주 신규</div>
+      <div class="value">7</div>
+      <div class="sub">최근 7일 발견</div>
+    </div>
+    <div class="stat">
+      <div class="label">누적 리드</div>
+      <div class="value">15</div>
+      <div class="sub">중복 대조 완료</div>
+    </div>
+    <div class="stat warn">
+      <div class="label">HIGH 우선순위</div>
+      <div class="value">9</div>
+      <div class="sub">투자·상장 규모 기준</div>
+    </div>
+    <div class="stat">
+      <div class="label">시그널 유형</div>
+      <div class="value">4</div>
+      <div class="sub">IPO·상장·사업확장·투자유치·해외진출</div>
+    </div>
+    <div class="stat">
+      <div class="label">사업자번호 확보</div>
+      <div class="value" id="bizStat">0/15</div>
+      <div class="sub">클릭해서 직접 입력</div>
+    </div>
+    <div class="stat">
+      <div class="label">파이프라인 등록</div>
+      <div class="value" id="pipeStat">0/15</div>
+      <div class="sub" id="pipeSub">타AM관리 0건</div>
+    </div>
+  </div>
+
+  <div class="filter-row" id="filterRow"></div>
+
+  <div class="toolbar">
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInput" type="text" placeholder="기업명, 대표자, 업종, 시그널 내용 검색…">
+    </label>
+    <select id="prioritySelect">
+      <option value="">전체 우선순위</option>
+      <option value="HIGH">HIGH</option>
+      <option value="MEDIUM">MEDIUM</option>
+    </select>
+    <select id="pipeSelect">
+      <option value="">파이프라인 전체</option>
+      <option value="no">미등록만</option>
+      <option value="yes">등록만</option>
+      <option value="other">타AM관리만</option>
+    </select>
+    <span id="resultCount"></span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LEADS = [{"name": "메디인테크", "bizNo": "", "ceo": "이치원", "employees": "61명 (2026년 6월 기준)", "address": "서울 종로구 대학로 60, 1~3층", "industry": "라이프/헬스", "type": "투자유치", "priority": "MEDIUM", "signal": "시리즈C 338억원 투자 유치(에이티넘인베스트먼트·KB인베스트먼트 공동 주도, 누적 약 622억원). 전액 연성 내시경 기반 수술로봇 개발에 투입", "url": "https://wowtale.net/2026/11/17/268164/", "published": "2026-11-17", "approach": "수술로봇·내시경 영상 R&D 데이터의 대용량 저장·처리용 클라우드와 의료데이터 보안 인프라, 임상·해외 확장 시 전용회선 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "페르소나에이아이", "bizNo": "", "ceo": "유승재", "employees": "정보 없음", "address": "서울 강남구 삼성로 540 (CB Insights 기준, 확인 필요)", "industry": "IT/플랫폼", "type": "투자유치", "priority": "MEDIUM", "signal": "국민성장펀드 위탁운용사 한국투자밸류자산운용으로부터 150억원 제3자배정 유상증자 유치, 11월 13일 납입 완료", "url": "https://economist.co.kr/article/view/ecn202611160021", "published": "2026-11-16", "approach": "AI 에이전트 서비스 확장에 따른 GPU/클라우드 인프라, 고객응대 영역 AICC 연계 협업 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "레이와트", "bizNo": "", "ceo": "정보 없음", "employees": "정보 없음", "address": "정보 없음", "industry": "라이프/헬스", "type": "투자유치", "priority": "MEDIUM", "signal": "시리즈B 130억원 유치(인터베스트·라이프자산운용·현대기술투자 등 9개 기관, 누적 235억원 초과). 뇌혈관 OCT 개발·미국 FDA 인허가 추진, 2028년 상장 목표", "url": "https://wowtale.net/2026/11/16/268121/", "published": "2026-11-16", "approach": "심뇌혈관 영상(OCT) 대용량 데이터 클라우드·보안 인프라, 해외 인허가·파트너십 대응 글로벌 회선 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "숨빗AI", "bizNo": "", "ceo": "배웅", "employees": "9명 (The VC 기준, 확인 필요)", "address": "정보 없음", "industry": "라이프/헬스", "type": "투자유치", "priority": "MEDIUM", "signal": "시리즈A 약 120억원 유치(SV인베스트먼트 주도, 알토스벤처스·키움인베스트먼트·iM투자파트너스 참여). 스케일업 팁스 선정으로 3년간 최대 30억원 R&D 지원", "url": "https://zdnet.co.kr/view?no=20261117231316", "published": "2026-11-17", "approach": "병원 연동 흉부 X-ray 판독 AI 서비스용 클라우드·전용회선과 의료정보 보안 솔루션 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "피지티", "bizNo": "", "ceo": "한성호", "employees": "28명 (2026년 6월 기준)", "address": "경북 포항시 (도로명 주소 확인 필요)", "industry": "산업(제조/모빌리티/물류)", "type": "IPO·상장", "priority": "HIGH", "signal": "코스닥 상장예비심사 승인(11월 19일 발표, 주관사 한국투자증권). 이차전지 전해액 소재·화장품 첨가제 등 특수 정밀화학 제조, 지난해 매출 약 401억원", "url": "https://m.news.nate.com/view/20261120n11473", "published": "2026-11-20", "approach": "제조 현장 스마트팩토리 네트워크·IoT 보안, 상장 준비에 따른 통신·정보보호 인프라 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "케이엠에프", "bizNo": "", "ceo": "정용진", "employees": "정보 없음", "address": "대구광역시 (도로명 주소 확인 필요)", "industry": "산업(제조/모빌리티/물류)", "type": "IPO·상장", "priority": "HIGH", "signal": "코스닥 IPO 진행 중 — 최대 356억원 공모, 11월 16~20일 수요예측 후 11월 24~25일 일반청약(주관사 IBK투자증권). 발효·효소 기반 식품 소재 제조, GLP-1 치료제 애프터케어 시장 진출 계획", "url": "https://zdnet.co.kr/view/?no=20261119100530", "published": "2026-11-19", "approach": "생산·물류 현장 네트워크 및 IoT 보안, 상장 이후 영업 확대에 따른 통합 통신 인프라 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "유캐스트", "bizNo": "", "ceo": "김재형", "employees": "정보 없음", "address": "정보 없음", "industry": "통신/네트워크", "type": "IPO·상장", "priority": "HIGH", "signal": "코스닥 상장 예정(11월 30일) — 공모가 희망범위 하단 1만9,000원 확정, 공모 규모 약 152억원. 5G 특화망 기지국·코어망 등 이동통신 장비 제조", "url": "https://dealsite.co.kr/articles/173083", "published": "2026-11-19", "approach": "5G 특화망(Private Network) 장비 연동·협력 및 상장 후 사업 확대에 따른 R&D·사무 인프라 회선 제안", "found": "2026-11-22", "pipeline": "미등록", "pipelineDate": ""}, {"name": "뤼튼테크놀로지스", "bizNo": "", "ceo": "이세영", "employees": "정보 없음", "address": "서울 서초구 서초대로77길 17", "industry": "IT/플랫폼", "type": "투자유치", "priority": "HIGH", "signal": "시리즈C 1,000억원 투자 유치로 기업가치 1조원 돌파(국내 AI 서비스 스타트업 최초 유니콘), 누적투자 2,300억원, IPO 주관사 선정 착수(내년 이후 상장 목표)", "url": "https://www.hankyung.com/article/2026082647271", "published": "2026-08-26", "approach": "AI 서비스 트래픽 급증에 대응하는 GPU/클라우드 인프라, 상장 준비 단계에 필요한 망분리·보안 통신 인프라 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "블루엘리펀트", "bizNo": "397-87-01239", "ceo": "고경민·유인철", "employees": "정보 없음", "address": "서울 성동구 아차산로5길 8, 다미빌딩 5층", "industry": "유통/커머스", "type": "사업확장", "priority": "HIGH", "signal": "글로벌 PEF 어펄마캐피탈로부터 시리즈A 1,000억원 투자 유치(기업가치 약 4,000억), 성수·하라주쿠·신주쿠 매장 확장, 매출 507억원(전년비 69%↑), 美 LA 매장 오픈 예정", "url": "https://www.asiatoday.co.kr/kn/view.php?key=20260807010002501", "published": "2026-08-07", "approach": "국내외 다점포 통합 네트워크/보안(CCTV), 매장 고객응대용 AICC, 온라인 채널 확장에 따른 클라우드 인프라 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "이노크라스", "bizNo": "", "ceo": "주영석·이정석", "employees": "54명", "address": "대전 유성구 문지로 193, 카이스트 문지캠퍼스 진리관 T331호", "industry": "라이프/헬스", "type": "IPO·상장", "priority": "HIGH", "signal": "美 자회사 통한 코스닥 기술성평가 신청(상장 절차 본격화), 앞서 시리즈B 443억원 투자 유치", "url": "https://v.daum.net/v/20260812100000609?f=p", "published": "2026-08-12", "approach": "대용량 유전체 데이터 저장·처리용 클라우드/보안 인프라, 상장 준비에 따른 망분리·정보보호 솔루션 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "실리콘투", "bizNo": "214-87-03359", "ceo": "김성운", "employees": "313명 (2026년 3월 기준)", "address": "경기 성남시 분당구 판교역로 231, 에스동 907호", "industry": "유통/커머스", "type": "투자유치", "priority": "HIGH", "signal": "CVC캐피탈파트너스로부터 3,000억원 규모 제3자배정 유상증자 유치, 유럽·미국·중동·아시아 유통물류 인프라 확대 계획", "url": "https://www.hankyung.com/article/2026081878341", "published": "2026-08-18", "approach": "글로벌 물류·유통망 확장에 따른 통합 회선/보안, 해외 거점 확대 대응 클라우드 인프라, 고객응대 AICC 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "에이드코리아컴퍼니", "bizNo": "", "ceo": "조규태", "employees": "정보 없음", "address": "서울 송파구 올림픽로35다길 32, 7층", "industry": "유통/커머스", "type": "해외진출", "priority": "MEDIUM", "signal": "스킨케어 브랜드 '마리엔메이' 해외매출 비중 85%↑ 기반 시리즈B 40억원 투자 유치, 청담글로벌과 전략적 제휴", "url": "https://cosinkorea.com/news/article.html?no=52278", "published": "정보 없음", "approach": "해외향 이커머스 트래픽 대응 클라우드/CDN, 해외 마케팅·물류 확장에 따른 통합 통신 인프라 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "다비오", "bizNo": "", "ceo": "박주흠", "employees": "32명", "address": "서울 마포구 마포대로 144, 8층", "industry": "IT/플랫폼", "type": "IPO·상장", "priority": "HIGH", "signal": "코스닥 기술특례 상장예비심사 승인(주관사 대신증권), IPO 절차 본격화", "url": "https://www.edaily.co.kr/News/Read?newsId=02768326645575856", "published": "2026-08-28", "approach": "대용량 공간데이터 처리·저장 클라우드 인프라, 코스닥 상장 준비에 따른 보안·컴플라이언스 통신 솔루션 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "하나에어로다이내믹스", "bizNo": "", "ceo": "손창환/이명진", "employees": "정보 없음", "address": "경남 사천시 축동면 두량로 260", "industry": "산업(제조/모빌리티/물류)", "type": "IPO·상장", "priority": "HIGH", "signal": "코스닥 상장예비심사 승인(주관사 IBK투자증권), 벨 텍스트론 핵심부품 국내 유일 Tier-1 협력사", "url": "https://www.edaily.co.kr/News/Read?newsId=02715846645576184", "published": "2026-09-02", "approach": "제조 현장 스마트팩토리 네트워크/IoT 보안, 상장 준비에 따른 통신 인프라 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}, {"name": "인텔리시아", "bizNo": "", "ceo": "백승국", "employees": "정보 없음 (2025년 2월 설립 초기 스타트업)", "address": "대전 유성구 테크노4로 17, A동 418호", "industry": "IT/플랫폼", "type": "투자유치", "priority": "MEDIUM", "signal": "국내 최초 AI 합성소비자(Synthetic Consumer) 리서치 상용화, 프리시리즈A 34억원 투자 유치", "url": "https://view.asiae.co.kr/article/2026090208113826370", "published": "2026-09-02", "approach": "초기 스타트업 사무공간 통합 회선, AI 서비스 확장 대비 클라우드 인프라 제안", "found": "2026-09-02", "pipeline": "미등록", "pipelineDate": ""}];
+const TODAY = "2026-11-22";
+const TYPE_COLORS = {"투자유치": "#d1006b", "IPO·상장": "#a15a12", "사업확장": "#1c7a57", "해외진출": "#2f6fb0"};
+const STORE_PREFIX = "lead-signal-scouter:bizno:";
+
+function esc(s){return String(s).replace(/[&<>]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function bizKey(name){return STORE_PREFIX + name;}
+function getBizNo(l){
+  try{
+    const saved = localStorage.getItem(bizKey(l.name));
+    if(saved !== null) return saved;
+  }catch(e){}
+  return l.bizNo || "";
+}
+function setBizNo(name, value){
+  try{ localStorage.setItem(bizKey(name), value); }catch(e){}
+}
+
+function isRecent(dateStr){
+  if(!dateStr) return false;
+  const d = new Date(dateStr), today = new Date(TODAY);
+  return (today - d) / 86400000 <= 7;
+}
+
+function formatBizNo(digits){
+  const d = digits.slice(0, 10);
+  if(d.length > 5) return d.slice(0,3) + '-' + d.slice(3,5) + '-' + d.slice(5);
+  if(d.length > 3) return d.slice(0,3) + '-' + d.slice(3);
+  return d;
+}
+function isValidBizNo(digits){
+  if(!/^\d{10}$/.test(digits)) return false;
+  const w = [1,3,7,1,3,7,1,3,5];
+  let chk = 0;
+  for(let i=0;i<9;i++) chk += w[i] * Number(digits[i]);
+  chk += Math.floor((w[8] * Number(digits[8])) / 10);
+  return Number(digits[9]) === ((10 - (chk % 10)) % 10);
+}
+
+const PIPE_PREFIX = "lead-signal-scouter:pipe:";
+const PIPE_STATES = ['미등록', '등록', '타AM관리'];
+function getPipe(l){
+  try{
+    const raw = localStorage.getItem(PIPE_PREFIX + l.name);
+    if(raw !== null){
+      const p = JSON.parse(raw);
+      if(p.state && PIPE_STATES.includes(p.state)) return p;
+      if(typeof p.on === 'boolean') return {state: p.on ? '등록' : '미등록', date: p.date || ''};  // 이전 버전 저장값
+    }
+  }catch(e){}
+  return {state: PIPE_STATES.includes(l.pipeline) ? l.pipeline : '미등록', date: l.pipelineDate || ''};
+}
+function setPipe(name, state){
+  try{ localStorage.setItem(PIPE_PREFIX + name, JSON.stringify(state)); }catch(e){}
+}
+function updatePipeStat(){
+  const n = LEADS.filter(l => getPipe(l).state === '등록').length;
+  const other = LEADS.filter(l => getPipe(l).state === '타AM관리').length;
+  document.getElementById('pipeStat').textContent = n + '/' + LEADS.length;
+  document.getElementById('pipeSub').textContent = '타AM관리 ' + other + '건';
+}
+
+function updateBizStat(){
+  const filled = LEADS.filter(l => getBizNo(l).trim() !== '').length;
+  document.getElementById('bizStat').textContent = filled + '/' + LEADS.length;
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._tid);
+  showToast._tid = setTimeout(()=>t.classList.remove('show'), 1500);
+}
+
+function buildFilters(){
+  const counts = {};
+  LEADS.forEach(l => counts[l.type] = (counts[l.type]||0)+1);
+  const row = document.getElementById('filterRow');
+  row.appendChild(mkChip('전체', LEADS.length, null, true));
+  Object.keys(counts).forEach(type => row.appendChild(mkChip(type, counts[type], type, false)));
+}
+function mkChip(label, n, type, active){
+  const c = document.createElement('div');
+  c.className = 'chip' + (active ? ' active' : '');
+  c.tabIndex = 0;
+  c.dataset.type = type || '';
+  c.style.color = type ? (TYPE_COLORS[type] || '#6f6a7c') : '';
+  c.innerHTML = (type ? '<span class="dot"></span>' : '') + esc(label) + ' <span class="n">' + n + '</span>';
+  const activate = () => {
+    document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    render();
+  };
+  c.addEventListener('click', activate);
+  c.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); activate(); } });
+  return c;
+}
+
+function activeType(){
+  const el = document.querySelector('.chip.active');
+  return el ? el.dataset.type : '';
+}
+
+function render(){
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const type = activeType();
+  const pr = document.getElementById('prioritySelect').value;
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const filtered = LEADS.filter(l => {
+    if(type && l.type !== type) return false;
+    if(pr && l.priority !== pr) return false;
+    const pipeFilter = document.getElementById('pipeSelect').value;
+    const ps = getPipe(l).state;
+    if(pipeFilter === 'yes' && ps !== '등록') return false;
+    if(pipeFilter === 'no' && ps !== '미등록') return false;
+    if(pipeFilter === 'other' && ps !== '타AM관리') return false;
+    if(q && !(l.name+l.industry+l.signal+l.ceo).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('resultCount').textContent = filtered.length + ' / ' + LEADS.length + '건';
+  if(!filtered.length){
+    grid.innerHTML = '<div class="empty-state">조건에 맞는 리드가 없습니다.</div>';
+    return;
+  }
+  filtered.forEach(l => grid.appendChild(card(l)));
+}
+
+function card(l){
+  const el = document.createElement('article');
+  el.className = 'card';
+  const recent = isRecent(l.found);
+  const bizNo = getBizNo(l);
+  const pipe = getPipe(l);
+  const typeColor = TYPE_COLORS[l.type] || '#6f6a7c';
+  const initialDigits = bizNo.replace(/\D/g, '');
+  const initiallyValid = initialDigits.length === 10 && isValidBizNo(initialDigits);
+  const initiallyInvalid = bizNo.trim() !== '' && !initiallyValid;
+  const initialDisplay = initiallyValid ? formatBizNo(initialDigits) : bizNo;
+  const initialInputClass = initiallyValid ? 'filled' : (initiallyInvalid ? 'invalid' : '');
+
+  el.innerHTML = `
+    <div class="tags">
+      <span class="tag type" style="color:${typeColor};border-color:${typeColor}44">${esc(l.type)}</span>
+      ${l.priority==='HIGH' ? '<span class="tag high">HIGH</span>' : ''}
+      ${recent ? '<span class="tag new">최근 7일</span>' : ''}
+    </div>
+    <div class="namerow">
+      <div>
+        <h2>${esc(l.name)}</h2>
+        <div class="industry">${esc(l.industry)}</div>
+      </div>
+      <div class="pipebox">
+        <div class="pipe-head">
+          <span class="pipe-label">파이프라인</span>
+          <span class="pipe-date">${pipe.state !== '미등록' && pipe.date ? esc(pipe.date) : ''}</span>
+        </div>
+        <select class="pipe-select" data-state="${pipe.state}" aria-label="파이프라인 상태">
+          ${PIPE_STATES.map(s => '<option value="' + s + '"' + (s === pipe.state ? ' selected' : '') + '>' + s + '</option>').join('')}
+        </select>
+      </div>
+    </div>
+    <div class="bizrow-wrap">
+      <div class="bizrow">
+        <span class="bizrow-label">사업자번호</span>
+        <input class="bizno-input ${initialInputClass}" type="text" inputmode="numeric" autocomplete="off"
+               placeholder="000-00-00000" maxlength="12" value="${esc(initialDisplay)}" data-name="${esc(l.name)}">
+        <button class="icon-btn copy-btn" type="button" title="복사" aria-label="사업자번호 복사">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <div class="bizno-error" ${initiallyInvalid ? '' : 'hidden'}>10자리 숫자 형식이 아니거나 체크섬이 맞지 않습니다</div>
+    </div>
+    <div class="signal-block">
+      <div class="eyebrow"><span>감지된 성장 시그널</span><span>${esc(l.published)}</span></div>
+      <p>${esc(l.signal)} — <a href="${l.url}" target="_blank" rel="noopener">기사 원문</a></p>
+    </div>
+    <div class="meta-line">
+      <span>대표 <b>${esc(l.ceo)}</b></span>
+      <span>직원 <b>${esc(l.employees)}</b></span>
+      <span>주소 <b>${esc(l.address)}</b></span>
+    </div>
+    <div class="approach">
+      <div class="eyebrow">LGU+ 접근 포인트</div>
+      ${esc(l.approach)}
+    </div>
+  `;
+
+  const input = el.querySelector('.bizno-input');
+  const errorEl = el.querySelector('.bizno-error');
+
+  const pipeSel = el.querySelector('.pipe-select');
+  const pipeDate = el.querySelector('.pipe-date');
+  pipeSel.addEventListener('change', () => {
+    const state = pipeSel.value;
+    const today = new Date();
+    const iso = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
+    const date = state === '미등록' ? '' : iso;
+    setPipe(l.name, {state: state, date: date});
+    pipeSel.dataset.state = state;
+    pipeDate.textContent = date;
+    updatePipeStat();
+    if(document.getElementById('pipeSelect').value) render();
+  });
+
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '').slice(0, 10);
+    input.value = formatBizNo(digits);
+    input.classList.remove('filled', 'invalid');
+    errorEl.hidden = true;
+  });
+  input.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); input.blur(); }
+  });
+  input.addEventListener('blur', () => {
+    const digits = input.value.replace(/\D/g, '');
+    if(digits.length === 0){
+      setBizNo(l.name, '');
+      input.classList.remove('filled', 'invalid');
+      errorEl.hidden = true;
+    } else if(isValidBizNo(digits)){
+      input.value = formatBizNo(digits);
+      setBizNo(l.name, input.value);
+      input.classList.remove('invalid');
+      input.classList.add('filled');
+      errorEl.hidden = true;
+    } else {
+      input.classList.remove('filled');
+      input.classList.add('invalid');
+      errorEl.hidden = false;
+    }
+    updateBizStat();
+  });
+
+  el.querySelector('.copy-btn').addEventListener('click', async () => {
+    const val = input.value.trim();
+    if(!val){ showToast('입력된 사업자번호가 없습니다'); return; }
+    try{
+      await navigator.clipboard.writeText(val);
+      showToast(l.name + ' 사업자번호 복사됨');
+    }catch(e){ showToast('복사 실패 — 직접 드래그해 복사해주세요'); }
+  });
+
+  return el;
+}
+
+buildFilters();
+render();
+updateBizStat();
+updatePipeStat();
+document.getElementById('searchInput').addEventListener('input', render);
+document.getElementById('prioritySelect').addEventListener('change', render);
+document.getElementById('pipeSelect').addEventListener('change', render);
+</script>
+</html>
